@@ -12,6 +12,8 @@ from google.genai import types
 
 app = FastAPI(title="Repo2APK Studio")
 
+CANDIDATE_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
+
 
 class PreviewRequest(BaseModel):
     repo_url: str
@@ -45,6 +47,30 @@ def get_config():
     return gemini_key, gh_token, gh_user
 
 
+def call_gemini_resilient(ai: genai.Client, contents: str, config=None) -> str:
+    last_error = None
+    for model_name in CANDIDATE_MODELS:
+        for attempt in range(1, 4):
+            try:
+                kwargs = {"model": model_name, "contents": contents}
+                if config is not None:
+                    kwargs["config"] = config
+                resp = ai.models.generate_content(**kwargs)
+                return resp.text
+            except Exception as e:
+                last_error = e
+                err_msg = str(e)
+                # Si el modelo no existe para esta cuenta, pasar al siguiente inmediatamente
+                if "404" in err_msg or "NOT_FOUND" in err_msg:
+                    break
+                # Si hay saturación (503) o límite temporal (429), esperar y reintentar
+                if any(code in err_msg for code in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED")):
+                    time.sleep(2 * attempt)
+                    continue
+                raise
+    raise RuntimeError(f"Los modelos de Gemini están saturados en este momento. Detalle: {last_error}")
+
+
 def fetch_raw_file(owner: str, repo: str, path: str, gh_headers: dict, limit: int = 2500) -> str:
     resp = requests.get(
         f"https://api.github.com/repos/{owner}/{repo}/contents/{path}",
@@ -70,7 +96,6 @@ def generate_repo_ui(
     clean_repo_url = f"https://github.com/{owner}/{repo}.git"
     app_name = app_name_input.strip() or repo.replace("-", " ").replace("_", " ").title()
 
-    # 1. Obtener árbol de archivos
     tree_resp = requests.get(
         f"https://api.github.com/repos/{owner}/{repo}/git/trees/HEAD?recursive=1",
         headers=gh_headers,
@@ -88,7 +113,6 @@ def generate_repo_ui(
         if item.get("type") == "blob"
     ][:140]
 
-    # 2. Leer README y manifiestos técnicos
     readme_text = fetch_raw_file(owner, repo, "README.md", gh_headers, 5500)
     if not readme_text:
         readme_resp = requests.get(
@@ -105,7 +129,6 @@ def generate_repo_ui(
             if content:
                 tech_specs.append(f"--- {candidate} ---\n{content}")
 
-    # 3. Clasificación con Gemini
     ai = genai.Client(api_key=gemini_key)
     classify_prompt = f"""
     Eres un arquitecto de software móvil. Analiza este repositorio de GitHub:
@@ -123,18 +146,17 @@ def generate_repo_ui(
     - "modules": lista de 4 módulos, métricas, algoritmos o comandos reales extraídos de este repositorio específico.
     """
 
-    classify_resp = ai.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=classify_prompt,
+    classify_raw = call_gemini_resilient(
+        ai,
+        classify_prompt,
         config=types.GenerateContentConfig(response_mime_type="application/json"),
     )
-    plan = json.loads(classify_resp.text)
+    plan = json.loads(classify_raw)
     mode = "ai_ui" if force_ai_ui else plan.get("mode", "ai_ui")
     web_subdir = "." if mode == "ai_ui" else (plan.get("web_subdir", ".") or ".")
     summary = plan.get("summary", "Proyecto analizado correctamente.")
     modules = plan.get("modules", [])
 
-    # 4. Generar interfaz móvil HTML completa
     ui_prompt = f"""
     Construye un archivo index.html único, completo y autocontenido para una aplicación móvil Android llamada '{app_name}', inspirada en el repositorio '{owner}/{repo}'.
     Descripción técnica: {summary}
@@ -151,11 +173,8 @@ def generate_repo_ui(
     4. Devuelve ÚNICAMENTE el código HTML puro, sin bloques ```html ni texto adicional.
     """
 
-    ui_resp = ai.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=ui_prompt,
-    )
-    raw_html = re.sub(r"^```html\s*|```\s*$", "", ui_resp.text.strip(), flags=re.MULTILINE)
+    ui_raw = call_gemini_resilient(ai, ui_prompt)
+    raw_html = re.sub(r"^```html\s*|```\s*$", "", ui_raw.strip(), flags=re.MULTILINE)
     html_b64 = base64.b64encode(raw_html.encode("utf-8")).decode("utf-8")
 
     return {
@@ -185,7 +204,7 @@ def preview_ui(req: PreviewRequest):
     accent_color = req.accent_color if re.match(r"^#[0-9A-Fa-f]{6}$", req.accent_color) else "#00B4CC"
 
     try:
-        result = generate_repo_ui(
+        return generate_repo_ui(
             repo_url=req.repo_url,
             app_name_input=req.app_name,
             accent_color=accent_color,
@@ -193,7 +212,6 @@ def preview_ui(req: PreviewRequest):
             gemini_key=gemini_key,
             gh_headers=gh_headers,
         )
-        return result
     except HTTPException:
         raise
     except Exception as e:
@@ -210,7 +228,6 @@ def start_build(req: BuildRequest):
     accent_color = req.accent_color if re.match(r"^#[0-9A-Fa-f]{6}$", req.accent_color) else "#00B4CC"
 
     try:
-        # Si ya viene desde Vista Previa, reutilizar el HTML generado sin gastar otra llamada a Gemini
         if req.html_b64 and req.mode:
             match = re.search(r"github\.com/([^/]+)/([^/#?]+)", req.repo_url.strip())
             if not match:
@@ -328,27 +345,30 @@ def check_status(build_tag: str):
 
 @app.get("/api/history")
 def get_history():
-    _, gh_token, gh_user = get_config()
-    gh_headers = {
-        "Accept": "application/vnd.github+json",
-        "Authorization": f"Bearer {gh_token}",
-    }
-    rel_resp = requests.get(
-        f"[https://api.github.com/repos/](https://api.github.com/repos/){gh_user}/apk-factory/releases?per_page=6",
-        headers=gh_headers,
-        timeout=15,
-    )
-    items = []
-    if rel_resp.status_code == 200:
-        for rel in rel_resp.json():
-            assets = rel.get("assets", [])
-            if assets:
-                apk = assets[0]
-                items.append({
-                    "app_name": rel.get("name") or rel.get("tag_name"),
-                    "file_name": apk["name"],
-                    "size_mb": round(apk["size"] / (1024 * 1024), 2),
-                    "download_url": apk["browser_download_url"],
-                    "created_at": rel.get("created_at", "")[:10],
-                })
-    return {"builds": items}
+    try:
+        _, gh_token, gh_user = get_config()
+        gh_headers = {
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {gh_token}",
+        }
+        rel_resp = requests.get(
+            f"[https://api.github.com/repos/](https://api.github.com/repos/){gh_user}/apk-factory/releases?per_page=6",
+            headers=gh_headers,
+            timeout=15,
+        )
+        items = []
+        if rel_resp.status_code == 200:
+            for rel in rel_resp.json():
+                assets = rel.get("assets", [])
+                if assets:
+                    apk = assets[0]
+                    items.append({
+                        "app_name": rel.get("name") or rel.get("tag_name"),
+                        "file_name": apk["name"],
+                        "size_mb": round(apk["size"] / (1024 * 1024), 2),
+                        "download_url": apk["browser_download_url"],
+                        "created_at": rel.get("created_at", "")[:10],
+                    })
+        return {"builds": items}
+    except Exception:
+        return {"builds": []}

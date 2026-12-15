@@ -4,429 +4,251 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Repo2APK Studio</title>
-  <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
+  <style>
+    :root { --accent: #00B4CC; --bg: #1A1C23; --card: rgba(255,255,255,0.04); --border: rgba(255,255,255,0.1); }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: #f5f5f4; min-height: 100vh; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; }
+    main { max-width: 440px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 99px; background: rgba(0,180,204,0.15); color: var(--accent); border: 1px solid rgba(0,180,204,0.35); margin-bottom: 6px; }
+    h1 { font-size: 24px; font-weight: 700; color: #fff; }
+    .sub { font-size: 12px; color: #a8a29e; margin-top: 4px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    label.lbl { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #a8a29e; margin-bottom: 6px; }
+    input[type="url"], input[type="text"] { width: 100%; background: rgba(0,0,0,0.35); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; color: #fff; font-size: 14px; outline: none; }
+    input:focus { border-color: var(--accent); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .icon-box { display: flex; align-items: center; gap: 10px; }
+    #iconPreview { width: 54px; height: 54px; border-radius: 14px; border: 1px solid var(--border); object-fit: cover; }
+    .btn-sm { background: rgba(255,255,255,0.1); color: #e7e5e4; border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; text-align: center; }
+    .link-btn { background: none; border: none; color: #a8a29e; font-size: 11px; text-align: left; cursor: pointer; margin-top: 4px; }
+    .swatches { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 6px; }
+    .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; opacity: 0.75; }
+    .swatch.active { border-color: #fff; transform: scale(1.12); opacity: 1; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+    .toggle-row strong { display: block; font-size: 12px; color: #e7e5e4; }
+    .toggle-row span { font-size: 11px; color: #a8a29e; }
+    .btn-primary { width: 100%; background: var(--accent); color: #1A1C23; font-weight: 700; font-size: 14px; padding: 13px; border: none; border-radius: 12px; cursor: pointer; }
+    .btn-secondary { width: 100%; background: rgba(255,255,255,0.08); color: #fff; font-weight: 600; font-size: 14px; padding: 13px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+    .btn-green { display: block; width: 100%; background: #10b981; color: #1A1C23; font-weight: 700; font-size: 14px; padding: 13px; border: none; border-radius: 12px; text-align: center; text-decoration: none; cursor: pointer; }
+    .hidden { display: none !important; }
+    .phone-frame { margin: 0 auto; width: 100%; max-width: 330px; border: 4px solid #3f3f46; border-radius: 26px; overflow: hidden; background: #111318; }
+    .phone-bar { background: #18181b; padding: 6px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #d6d3d1; }
+    iframe { width: 100%; height: 480px; border: 0; background: #1A1C23; display: block; }
+    .bar-bg { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; }
+    .bar-fill { width: 65%; height: 100%; background: var(--accent); animation: pulse 1.4s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
+    .hist-item { display: flex; justify-content: space-between; align-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-top: 8px; }
+    #fsModal { position: fixed; inset: 0; z-index: 50; background: #1A1C23; display: flex; flex-direction: column; }
+    #fsModal iframe { flex: 1; height: auto; }
+    footer { text-align: center; font-size: 11px; color: #78716c; padding: 18px 0 6px; }
+  </style>
 </head>
-<body class="bg-[#1A1C23] text-stone-100 min-h-screen flex flex-col justify-between p-5 font-sans">
-  <main class="max-w-md w-full mx-auto space-y-6 pt-3">
-    <header class="space-y-1">
-      <div class="inline-block px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-[#00B4CC]/15 text-[#00B4CC] border border-[#00B4CC]/30">
-        AI Cloud Packager · Pro
-      </div>
-      <h1 class="text-2xl font-semibold tracking-tight text-white">Repo2APK Studio</h1>
-      <p class="text-xs text-stone-400">Previsualiza la interfaz generada por IA y compila tu app Android.</p>
+<body>
+  <main>
+    <header>
+      <div class="badge">AI Cloud Packager · Pro</div>
+      <h1>Repo2APK Studio</h1>
+      <p class="sub">Previsualiza la interfaz generada por IA y compila tu app Android.</p>
     </header>
 
-    <section class="bg-white/[0.03] border border-white/10 rounded-2xl p-5 space-y-5 backdrop-blur-md">
-      <div class="space-y-1.5">
-        <label class="text-[11px] uppercase tracking-wider text-stone-400">URL del Repositorio</label>
-        <input id="repoUrl" type="url" oninput="onInputChange(true)" placeholder="[https://github.com/usuario/proyecto](https://github.com/usuario/proyecto)"
-          class="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-[#00B4CC]" />
+    <section class="card">
+      <div>
+        <label class="lbl">URL del Repositorio</label>
+        <input id="repoUrl" type="url" oninput="onInput(true)" placeholder="https://github.com/usuario/proyecto" />
       </div>
 
-      <div class="space-y-1.5">
-        <label class="text-[11px] uppercase tracking-wider text-stone-400">Nombre de la App</label>
-        <input id="appName" type="text" oninput="onInputChange(false)" placeholder="Ej. RuView Mobile"
-          class="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-[#00B4CC]" />
+      <div>
+        <label class="lbl">Nombre de la App</label>
+        <input id="appName" type="text" oninput="onInput(false)" placeholder="Ej. RuView Mobile" />
       </div>
 
-      <div class="grid grid-cols-2 gap-4 pt-1">
-        <div class="space-y-2">
-          <label class="text-[11px] uppercase tracking-wider text-stone-400 block">Ícono Nativo</label>
-          <div class="flex items-center gap-3">
-            <img id="iconPreview" alt="Icono" class="w-14 h-14 rounded-2xl border border-white/15 object-cover shadow-lg" />
-            <div class="flex flex-col gap-1.5">
-              <label class="cursor-pointer text-xs bg-white/10 hover:bg-white/15 px-3 py-1.5 rounded-lg text-stone-200 text-center transition">
-                Subir PNG
-                <input id="iconInput" type="file" accept="image/*" onchange="handleIconUpload(event)" class="hidden" />
+      <div class="row2">
+        <div>
+          <label class="lbl">Ícono Nativo</label>
+          <div class="icon-box">
+            <img id="iconPreview" alt="Icono" />
+            <div>
+              <label class="btn-sm" style="display:block;">Subir PNG
+                <input id="iconInput" type="file" accept="image/*" onchange="handleUpload(event)" class="hidden" />
               </label>
-              <button id="resetIconBtn" type="button" onclick="resetIcon()" class="hidden text-[11px] text-stone-400 hover:text-white text-left">
-                Usar auto-ícono
-              </button>
+              <button id="resetIconBtn" type="button" onclick="resetIcon()" class="link-btn hidden">Auto-ícono</button>
             </div>
           </div>
         </div>
-
-        <div class="space-y-2">
-          <label class="text-[11px] uppercase tracking-wider text-stone-400 block">Color de Marca</label>
-          <div class="flex items-center gap-2 pt-2 flex-wrap" id="swatches">
-            <button type="button" onclick="setColor('#00B4CC')" data-color="#00B4CC" class="swatch w-7 h-7 rounded-full bg-[#00B4CC] ring-2 ring-white scale-110 transition"></button>
-            <button type="button" onclick="setColor('#10B981')" data-color="#10B981" class="swatch w-7 h-7 rounded-full bg-[#10B981] opacity-75 transition"></button>
-            <button type="button" onclick="setColor('#F59E0B')" data-color="#F59E0B" class="swatch w-7 h-7 rounded-full bg-[#F59E0B] opacity-75 transition"></button>
-            <button type="button" onclick="setColor('#8B5CF6')" data-color="#8B5CF6" class="swatch w-7 h-7 rounded-full bg-[#8B5CF6] opacity-75 transition"></button>
-            <button type="button" onclick="setColor('#F43F5E')" data-color="#F43F5E" class="swatch w-7 h-7 rounded-full bg-[#F43F5E] opacity-75 transition"></button>
+        <div>
+          <label class="lbl">Color de Marca</label>
+          <div class="swatches">
+            <button type="button" onclick="setColor('#00B4CC')" data-c="#00B4CC" class="swatch active" style="background:#00B4CC"></button>
+            <button type="button" onclick="setColor('#10B981')" data-c="#10B981" class="swatch" style="background:#10B981"></button>
+            <button type="button" onclick="setColor('#F59E0B')" data-c="#F59E0B" class="swatch" style="background:#F59E0B"></button>
+            <button type="button" onclick="setColor('#8B5CF6')" data-c="#8B5CF6" class="swatch" style="background:#8B5CF6"></button>
+            <button type="button" onclick="setColor('#F43F5E')" data-c="#F43F5E" class="swatch" style="background:#F43F5E"></button>
           </div>
         </div>
       </div>
 
-      <label class="flex items-center justify-between bg-black/25 border border-white/10 rounded-xl px-3.5 py-2.5 cursor-pointer">
+      <label class="toggle-row">
         <div>
-          <div class="text-xs font-medium text-stone-200">Forzar UI móvil generada por IA</div>
-          <div class="text-[11px] text-stone-400">Ignora frontends de escritorio y usa siempre la app táctil de Gemini</div>
+          <strong>Forzar UI móvil generada por IA</strong>
+          <span>Usa siempre la interfaz táctil de Gemini</span>
         </div>
-        <input id="forceAiToggle" type="checkbox" onchange="onInputChange(true)" class="w-4 h-4 accent-[#00B4CC]" />
+        <input id="forceAiToggle" type="checkbox" onchange="onInput(true)" />
       </label>
 
       <canvas id="iconCanvas" width="512" height="512" class="hidden"></canvas>
 
-      <div class="grid grid-cols-2 gap-3 pt-1">
-        <button id="previewBtn" type="button" onclick="generatePreview()"
-          class="w-full bg-white/10 hover:bg-white/15 active:scale-[0.99] text-white border border-white/15 font-medium py-3.5 rounded-xl transition text-sm">
-          Vista Previa
-        </button>
-        <button id="buildBtn" type="button" onclick="startBuild()"
-          class="w-full bg-[#00B4CC] hover:opacity-95 active:scale-[0.99] text-[#1A1C23] font-semibold py-3.5 rounded-xl transition shadow-lg text-sm">
-          Compilar APK
-        </button>
+      <div class="row2">
+        <button id="previewBtn" type="button" onclick="generatePreview()" class="btn-secondary">Vista Previa</button>
+        <button id="buildBtn" type="button" onclick="startBuild()" class="btn-primary">Compilar APK</button>
       </div>
     </section>
 
-    <!-- Tarjeta de Vista Previa Interactiva -->
-    <section id="previewSection" class="hidden bg-white/[0.03] border border-white/10 rounded-2xl p-4 space-y-4">
-      <div class="flex items-center justify-between gap-2">
-        <div>
-          <span id="previewModeBadge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#00B4CC]/20 text-[#00B4CC]">
-            Vista Previa Lista
-          </span>
-        </div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="generatePreview()"
-            class="text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-stone-200">
-            Regenerar
-          </button>
-          <button type="button" onclick="toggleFullscreenPreview(true)"
-            class="text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-stone-200">
-            Pantalla Completa
-          </button>
+    <section id="previewSection" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <span id="previewBadge" class="badge" style="margin:0;">Vista Previa</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" onclick="generatePreview()" class="btn-sm">Regenerar</button>
+          <button type="button" onclick="toggleFs(true)" class="btn-sm">Pantalla Completa</button>
         </div>
       </div>
-
-      <p id="previewSummary" class="text-xs text-stone-300 leading-relaxed"></p>
-
-      <!-- Marco de teléfono simulado -->
-      <div class="mx-auto w-full max-w-[340px] rounded-[28px] border-[4px] border-stone-700 bg-[#111318] overflow-hidden shadow-2xl">
-        <div class="bg-stone-900 px-4 py-1.5 flex items-center justify-between border-b border-white/5">
-          <span id="phoneBarTitle" class="text-[11px] font-medium text-stone-300 truncate">App Preview</span>
-          <span class="w-10 h-1.5 rounded-full bg-stone-700"></span>
-        </div>
-        <iframe id="previewFrame"
-          sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
-          class="w-full h-[520px] bg-[#1A1C23] border-0">
-        </iframe>
+      <p id="previewSummary" style="font-size:12px;color:#d6d3d1;line-height:1.4;"></p>
+      <div class="phone-frame">
+        <div class="phone-bar"><span id="phoneTitle">App Preview</span><span>● ● ●</span></div>
+        <iframe id="previewFrame" sandbox="allow-scripts allow-forms allow-modals allow-same-origin"></iframe>
       </div>
-
-      <button type="button" onclick="startBuild()"
-        class="w-full bg-emerald-500 hover:bg-emerald-400 text-[#1A1C23] font-semibold py-3.5 rounded-xl transition shadow-lg text-sm">
-        Aprobar y Compilar este APK
-      </button>
+      <button type="button" onclick="startBuild()" class="btn-green">Aprobar y Compilar este APK</button>
     </section>
 
-    <!-- Estado de compilación en la nube -->
-    <section id="statusCard" class="hidden bg-white/[0.03] border border-white/10 rounded-2xl p-5 space-y-4">
-      <div class="flex items-center justify-between">
-        <span id="statusBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300">
-          Compilando en la nube...
-        </span>
-        <span id="timer" class="text-xs font-mono text-stone-400">00:00</span>
+    <section id="statusCard" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span id="statusBadge" class="badge" style="margin:0;">Compilando...</span>
+        <span id="timer" style="font-size:12px;font-family:monospace;color:#a8a29e;">00:00</span>
       </div>
-
-      <p id="repoSummary" class="text-sm text-stone-300 leading-relaxed"></p>
-
-      <div id="progressBar" class="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
-        <div id="progressFill" class="bg-[#00B4CC] h-full w-2/3 animate-pulse rounded-full"></div>
-      </div>
-
-      <div id="downloadArea" class="hidden pt-2 space-y-4 text-center">
-        <a id="downloadLink" href="#" target="_blank"
-          class="block w-full bg-emerald-500 hover:bg-emerald-400 text-[#1A1C23] font-semibold py-3.5 rounded-xl transition">
-          Descargar APK
-        </a>
-        <div class="bg-white p-3 rounded-xl inline-block">
-          <img id="qrImg" src="" alt="QR APK" class="w-36 h-36" />
-        </div>
-        <p class="text-xs text-stone-400">Escanea o toca el botón para instalar en Android</p>
+      <p id="repoSummary" style="font-size:13px;color:#d6d3d1;line-height:1.4;"></p>
+      <div id="progressBar" class="bar-bg"><div class="bar-fill"></div></div>
+      <div id="downloadArea" class="hidden" style="text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center;">
+        <a id="downloadLink" href="#" target="_blank" class="btn-green">Descargar APK</a>
+        <div style="background:#fff;padding:10px;border-radius:12px;"><img id="qrImg" alt="QR" style="width:140px;height:140px;display:block;" /></div>
       </div>
     </section>
 
-    <!-- Historial -->
-    <section class="space-y-3 pt-2">
-      <div class="flex items-center justify-between">
-        <h2 class="text-xs uppercase tracking-wider text-stone-400">Historial de Apps Compiladas</h2>
-        <button onclick="loadHistory()" class="text-xs text-[#00B4CC] hover:underline">Actualizar</button>
+    <section>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <label class="lbl" style="margin:0;">Historial de Apps Compiladas</label>
+        <button onclick="loadHistory()" class="link-btn" style="color:var(--accent);">Actualizar</button>
       </div>
-      <div id="historyList" class="space-y-2.5">
-        <p class="text-xs text-stone-500">Cargando historial...</p>
-      </div>
+      <div id="historyList"><p class="sub">Cargando historial...</p></div>
     </section>
   </main>
 
-  <!-- Modal Pantalla Completa para probar la app como nativa -->
-  <div id="fullscreenModal" class="hidden fixed inset-0 z-50 bg-[#1A1C23] flex flex-col">
-    <div class="bg-stone-950 border-b border-white/10 px-4 py-2.5 flex items-center justify-between">
-      <span id="fsTitle" class="text-xs font-semibold text-white">Vista Previa Completa</span>
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="toggleFullscreenPreview(false); startBuild();"
-          class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-500 text-[#1A1C23]">
-          Compilar APK
-        </button>
-        <button type="button" onclick="toggleFullscreenPreview(false)"
-          class="text-xs px-3 py-1.5 rounded-lg bg-white/10 text-stone-200">
-          Cerrar
-        </button>
+  <div id="fsModal" class="hidden">
+    <div style="background:#09090b;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);">
+      <strong id="fsTitle" style="font-size:13px;">Vista Previa</strong>
+      <div style="display:flex;gap:8px;">
+        <button type="button" onclick="toggleFs(false);startBuild();" class="btn-sm" style="background:#10b981;color:#1A1C23;font-weight:700;">Compilar APK</button>
+        <button type="button" onclick="toggleFs(false)" class="btn-sm">Cerrar</button>
       </div>
     </div>
-    <iframe id="fullscreenFrame"
-      sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
-      class="w-full flex-1 border-0 bg-[#1A1C23]">
-    </iframe>
+    <iframe id="fsFrame" sandbox="allow-scripts allow-forms allow-modals allow-same-origin"></iframe>
   </div>
 
-  <footer class="text-center text-xs text-stone-500 py-5">
-    Repo2APK Studio · Gemini + Capacitor Cloud
-  </footer>
+  <footer>Repo2APK Studio · Gemini + Capacitor Cloud</footer>
 
   <script>
-    let pollInterval, timerInterval, seconds = 0;
-    let selectedColor = "#00B4CC";
-    let uploadedImage = null;
-    let cachedPreview = null;
-
-    function onInputChange(clearCache) {
-      renderIcon();
-      if (clearCache) {
-        cachedPreview = null;
-      }
-    }
-
+    let pollInt, timerInt, secs = 0, color = "#00B4CC", upImg = null, cached = null;
+    function onInput(clear) { renderIcon(); if (clear) cached = null; }
     function setColor(hex) {
-      selectedColor = hex;
-      cachedPreview = null;
-      document.querySelectorAll(".swatch").forEach(btn => {
-        const active = btn.dataset.color === hex;
-        btn.classList.toggle("ring-2", active);
-        btn.classList.toggle("ring-white", active);
-        btn.classList.toggle("scale-110", active);
-        btn.classList.toggle("opacity-75", !active);
-      });
-      document.getElementById("buildBtn").style.backgroundColor = hex;
-      document.getElementById("progressFill").style.backgroundColor = hex;
+      color = hex; cached = null;
+      document.documentElement.style.setProperty("--accent", hex);
+      document.querySelectorAll(".swatch").forEach(b => b.classList.toggle("active", b.dataset.c === hex));
       renderIcon();
     }
-
-    function handleIconUpload(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        const img = new Image();
-        img.onload = () => {
-          uploadedImage = img;
-          document.getElementById("resetIconBtn").classList.remove("hidden");
-          renderIcon();
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
+    function handleUpload(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => { const i = new Image(); i.onload = () => { upImg = i; document.getElementById("resetIconBtn").classList.remove("hidden"); renderIcon(); }; i.src = ev.target.result; };
+      r.readAsDataURL(f);
     }
-
-    function resetIcon() {
-      uploadedImage = null;
-      document.getElementById("iconInput").value = "";
-      document.getElementById("resetIconBtn").classList.add("hidden");
-      renderIcon();
-    }
-
-    function getInitials() {
-      const name = document.getElementById("appName").value.trim();
-      const url = document.getElementById("repoUrl").value.trim();
-      const base = name || (url.split("/").filter(Boolean).pop() || "AP").replace(".git", "");
-      const words = base.replace(/[^a-zA-Z0-9 ]/g, " ").trim().split(/\s+/);
-      if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-      return base.slice(0, 2).toUpperCase() || "AP";
-    }
-
+    function resetIcon() { upImg = null; document.getElementById("iconInput").value = ""; document.getElementById("resetIconBtn").classList.add("hidden"); renderIcon(); }
     function renderIcon() {
-      const canvas = document.getElementById("iconCanvas");
-      const ctx = canvas.getContext("2d");
+      const c = document.getElementById("iconCanvas"), ctx = c.getContext("2d");
       ctx.clearRect(0, 0, 512, 512);
-
-      if (uploadedImage) {
-        const size = Math.min(uploadedImage.width, uploadedImage.height);
-        const sx = (uploadedImage.width - size) / 2;
-        const sy = (uploadedImage.height - size) / 2;
-        ctx.drawImage(uploadedImage, sx, sy, size, size, 0, 0, 512, 512);
+      if (upImg) {
+        const s = Math.min(upImg.width, upImg.height);
+        ctx.drawImage(upImg, (upImg.width - s)/2, (upImg.height - s)/2, s, s, 0, 0, 512, 512);
       } else {
-        const grad = ctx.createLinearGradient(0, 0, 512, 512);
-        grad.addColorStop(0, selectedColor);
-        grad.addColorStop(1, "#111318");
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, 512, 512);
-
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = "bold 200px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(getInitials(), 256, 268);
+        const g = ctx.createLinearGradient(0, 0, 512, 512);
+        g.addColorStop(0, color); g.addColorStop(1, "#111318");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+        const n = document.getElementById("appName").value.trim() || (document.getElementById("repoUrl").value.split("/").filter(Boolean).pop() || "AP").replace(".git","");
+        const w = n.replace(/[^a-zA-Z0-9 ]/g," ").trim().split(/\s+/);
+        const ini = w.length >= 2 ? (w[0][0]+w[1][0]).toUpperCase() : n.slice(0,2).toUpperCase() || "AP";
+        ctx.fillStyle = "#fff"; ctx.font = "bold 200px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(ini, 256, 268);
       }
-      document.getElementById("iconPreview").src = canvas.toDataURL("image/png");
+      document.getElementById("iconPreview").src = c.toDataURL("image/png");
     }
-
     async function generatePreview() {
       const repoUrl = document.getElementById("repoUrl").value.trim();
-      const appName = document.getElementById("appName").value.trim();
-      const forceAi = document.getElementById("forceAiToggle").checked;
       if (!repoUrl) return alert("Pega una URL de GitHub primero.");
-
-      const prevBtn = document.getElementById("previewBtn");
-      const buildBtn = document.getElementById("buildBtn");
-      prevBtn.disabled = true;
-      buildBtn.disabled = true;
-      prevBtn.textContent = "Generando UI...";
-
+      const pb = document.getElementById("previewBtn"), bb = document.getElementById("buildBtn");
+      pb.disabled = bb.disabled = true; pb.textContent = "Generando UI...";
       try {
-        const res = await fetch("/api/preview", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            repo_url: repoUrl,
-            app_name: appName,
-            accent_color: selectedColor,
-            force_ai_ui: forceAi
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Error al generar vista previa");
-
-        cachedPreview = data;
-
-        document.getElementById("previewModeBadge").textContent =
-          data.mode === "web" ? "Web Detectada (UI Respaldo IA)" : "UI Móvil Generada por IA";
-        document.getElementById("previewSummary").textContent = data.summary;
-        document.getElementById("phoneBarTitle").textContent = data.app_name;
-        document.getElementById("fsTitle").textContent = data.app_name;
-
-        document.getElementById("previewFrame").srcdoc = data.html;
-        document.getElementById("fullscreenFrame").srcdoc = data.html;
-
-        const section = document.getElementById("previewSection");
-        section.classList.remove("hidden");
-        section.scrollIntoView({ behavior: "smooth", block: "start" });
-      } catch (err) {
-        alert(err.message);
-      } finally {
-        prevBtn.disabled = false;
-        buildBtn.disabled = false;
-        prevBtn.textContent = "Vista Previa";
-      }
+        const res = await fetch("/api/preview", { method: "POST", headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ repo_url: repoUrl, app_name: document.getElementById("appName").value.trim(), accent_color: color, force_ai_ui: document.getElementById("forceAiToggle").checked }) });
+        const d = await res.json(); if (!res.ok) throw new Error(d.detail || "Error al generar vista previa");
+        cached = d;
+        document.getElementById("previewBadge").textContent = d.mode === "web" ? "Web Detectada" : "UI Móvil IA";
+        document.getElementById("previewSummary").textContent = d.summary;
+        document.getElementById("phoneTitle").textContent = document.getElementById("fsTitle").textContent = d.app_name;
+        document.getElementById("previewFrame").srcdoc = document.getElementById("fsFrame").srcdoc = d.html;
+        const sec = document.getElementById("previewSection"); sec.classList.remove("hidden"); sec.scrollIntoView({behavior:"smooth"});
+      } catch (e) { alert(e.message); } finally { pb.disabled = bb.disabled = false; pb.textContent = "Vista Previa"; }
     }
-
-    function toggleFullscreenPreview(show) {
-      const modal = document.getElementById("fullscreenModal");
-      if (show) {
-        modal.classList.remove("hidden");
-        document.body.style.overflow = "hidden";
-      } else {
-        modal.classList.add("hidden");
-        document.body.style.overflow = "";
-      }
-    }
-
+    function toggleFs(show) { document.getElementById("fsModal").classList.toggle("hidden", !show); document.body.style.overflow = show ? "hidden" : ""; }
     async function startBuild() {
       const repoUrl = document.getElementById("repoUrl").value.trim();
-      const appName = document.getElementById("appName").value.trim();
-      const forceAi = document.getElementById("forceAiToggle").checked;
       if (!repoUrl) return alert("Pega una URL de GitHub primero.");
-
       renderIcon();
       const iconB64 = document.getElementById("iconCanvas").toDataURL("image/png").split(",")[1];
-
-      const prevBtn = document.getElementById("previewBtn");
-      const buildBtn = document.getElementById("buildBtn");
-      prevBtn.disabled = true;
-      buildBtn.disabled = true;
-      buildBtn.textContent = cachedPreview ? "Enviando UI aprobada..." : "Analizando y compilando...";
-
+      const pb = document.getElementById("previewBtn"), bb = document.getElementById("buildBtn");
+      pb.disabled = bb.disabled = true; bb.textContent = "Enviando...";
       try {
-        const payload = {
-          repo_url: repoUrl,
-          app_name: appName,
-          accent_color: selectedColor,
-          icon_b64: iconB64,
-          force_ai_ui: forceAi,
-          mode: cachedPreview ? cachedPreview.mode : "",
-          web_subdir: cachedPreview ? cachedPreview.web_subdir : ".",
-          summary: cachedPreview ? cachedPreview.summary : "",
-          html_b64: cachedPreview ? cachedPreview.html_b64 : ""
-        };
-
-        const res = await fetch("/api/build", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Error al iniciar");
-
-        const statusCard = document.getElementById("statusCard");
-        statusCard.classList.remove("hidden");
-        document.getElementById("downloadArea").classList.add("hidden");
-        document.getElementById("progressBar").classList.remove("hidden");
+        const res = await fetch("/api/build", { method: "POST", headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ repo_url: repoUrl, app_name: document.getElementById("appName").value.trim(), accent_color: color, icon_b64: iconB64,
+            force_ai_ui: document.getElementById("forceAiToggle").checked, mode: cached ? cached.mode : "", web_subdir: cached ? cached.web_subdir : ".",
+            summary: cached ? cached.summary : "", html_b64: cached ? cached.html_b64 : "" }) });
+        const d = await res.json(); if (!res.ok) throw new Error(d.detail || "Error al iniciar");
+        const sc = document.getElementById("statusCard"); sc.classList.remove("hidden");
+        document.getElementById("downloadArea").classList.add("hidden"); document.getElementById("progressBar").classList.remove("hidden");
         document.getElementById("statusBadge").textContent = "Compilando en la nube...";
-        document.getElementById("statusBadge").className = "text-xs font-medium px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300";
-        document.getElementById("repoSummary").textContent =
-          `[${data.mode === "web" ? "Web Directa" : "UI Generada por IA"}] ${data.summary}`;
-        statusCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
-
-        seconds = 0;
-        clearInterval(timerInterval);
-        timerInterval = setInterval(() => {
-          seconds++;
-          const m = String(Math.floor(seconds / 60)).padStart(2, "0");
-          const s = String(seconds % 60).padStart(2, "0");
-          document.getElementById("timer").textContent = `${m}:${s}`;
-        }, 1000);
-
-        clearInterval(pollInterval);
-        pollInterval = setInterval(() => checkStatus(data.build_tag), 8000);
-      } catch (err) {
-        alert(err.message);
-      } finally {
-        prevBtn.disabled = false;
-        buildBtn.disabled = false;
-        buildBtn.textContent = "Compilar APK";
-      }
+        document.getElementById("repoSummary").textContent = `[${d.mode === "web" ? "Web Directa" : "UI IA"}] ${d.summary}`;
+        sc.scrollIntoView({behavior:"smooth"});
+        secs = 0; clearInterval(timerInt);
+        timerInt = setInterval(() => { secs++; document.getElementById("timer").textContent = `${String(Math.floor(secs/60)).padStart(2,"0")}:${String(secs%60).padStart(2,"0")}`; }, 1000);
+        clearInterval(pollInt); pollInt = setInterval(() => checkStatus(d.build_tag), 8000);
+      } catch (e) { alert(e.message); } finally { pb.disabled = bb.disabled = false; bb.textContent = "Compilar APK"; }
     }
-
-    async function checkStatus(buildTag) {
-      const res = await fetch(`/api/status/${buildTag}`);
-      const data = await res.json();
-      if (data.status === "ready") {
-        clearInterval(pollInterval);
-        clearInterval(timerInterval);
-        document.getElementById("statusBadge").textContent = `APK Listo (${data.size_mb} MB)`;
-        document.getElementById("statusBadge").className = "text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300";
+    async function checkStatus(tag) {
+      const res = await fetch(`/api/status/${tag}`), d = await res.json();
+      if (d.status === "ready") {
+        clearInterval(pollInt); clearInterval(timerInt);
+        document.getElementById("statusBadge").textContent = `APK Listo (${d.size_mb} MB)`;
         document.getElementById("progressBar").classList.add("hidden");
-        document.getElementById("downloadLink").href = data.download_url;
-        document.getElementById("downloadLink").textContent = `Descargar ${data.file_name || "APK"}`;
-        document.getElementById("qrImg").src =
-          `[https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=$](https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=$){encodeURIComponent(data.download_url)}`;
-        document.getElementById("downloadArea").classList.remove("hidden");
-        loadHistory();
+        const dl = document.getElementById("downloadLink"); dl.href = d.download_url; dl.textContent = `Descargar ${d.file_name || "APK"}`;
+        document.getElementById("qrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(d.download_url)}`;
+        document.getElementById("downloadArea").classList.remove("hidden"); loadHistory();
       }
     }
-
     async function loadHistory() {
-      const container = document.getElementById("historyList");
+      const box = document.getElementById("historyList");
       try {
-        const res = await fetch("/api/history");
-        const data = await res.json();
-        if (!data.builds || data.builds.length === 0) {
-          container.innerHTML = `<p class="text-xs text-stone-500">Aún no hay APKs compilados.</p>`;
-          return;
-        }
-        container.innerHTML = data.builds.map(b => `
-          <div class="flex items-center justify-between bg-white/[0.03] border border-white/10 rounded-xl px-4 py-3">
-            <div>
-              <div class="text-sm font-medium text-white">${b.app_name}</div>
-              <div class="text-[11px] text-stone-400">${b.file_name} · ${b.size_mb} MB · ${b.created_at}</div>
-            </div>
- 
+        const res = await fetch("/api/history"), d = await res.json();
+        if (!d.builds || !d.builds.length) { box.innerHTML = `<p class="sub">Aún no hay APKs compilados.</p>`; return; }
+        box.innerHTML = d.builds.map(b => `<div class="hist-item"><div><strong style="font-size:13px;">${b.app_name}</strong><div class="sub">${b.file_name} · ${b.size_mb} MB</div></div><a href="${b.download_url}" target="_blank" class="btn-sm" style="color:#34d399;">APK</a></div>`).join("");
+      } catch { box.innerHTML = `<p class="sub">Sin historial disponible.</p>`; }
+    }
+    renderIcon(); loadHistory();
+  </script>
+</body>
+</html>

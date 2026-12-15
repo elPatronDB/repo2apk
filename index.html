@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Repo2APK Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#1A1C23] text-stone-100 min-h-screen flex flex-col justify-between p-5 font-sans">
+  <main class="max-w-md w-full mx-auto space-y-6 pt-4">
+    <header class="space-y-1">
+      <div class="inline-block px-2.5 py-0.5 text-xs font-medium rounded-full bg-[#00B4CC]/15 text-[#00B4CC] border border-[#00B4CC]/30">
+        AI Cloud Packager
+      </div>
+      <h1 class="text-2xl font-semibold tracking-tight text-white">Repo2APK Studio</h1>
+      <p class="text-sm text-stone-400">Pega cualquier repositorio de GitHub y conviértelo en una app Android lista para instalar.</p>
+    </header>
+
+    <section class="bg-white/[0.03] border border-white/10 rounded-2xl p-5 space-y-4 backdrop-blur-md">
+      <div class="space-y-1.5">
+        <label class="text-xs uppercase tracking-wider text-stone-400">URL del Repositorio</label>
+        <input id="repoUrl" type="url" placeholder="https://github.com/usuario/proyecto"
+          class="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-[#00B4CC]" />
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="text-xs uppercase tracking-wider text-stone-400">Nombre de la App (Opcional)</label>
+        <input id="appName" type="text" placeholder="Ej. Mi App Móvil"
+          class="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-[#00B4CC]" />
+      </div>
+
+      <button id="buildBtn" onclick="startBuild()"
+        class="w-full bg-[#00B4CC] hover:bg-[#009eb3] active:scale-[0.99] text-[#1A1C23] font-semibold py-3.5 rounded-xl transition">
+        Generar APK con IA
+      </button>
+    </section>
+
+    <section id="statusCard" class="hidden bg-white/[0.03] border border-white/10 rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <span id="statusBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300">
+          Compilando en la nube...
+        </span>
+        <span id="timer" class="text-xs font-mono text-stone-400">00:00</span>
+      </div>
+
+      <p id="repoSummary" class="text-sm text-stone-300 leading-relaxed"></p>
+
+      <div id="progressBar" class="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
+        <div class="bg-[#00B4CC] h-full w-2/3 animate-pulse rounded-full"></div>
+      </div>
+
+      <div id="downloadArea" class="hidden pt-2 space-y-4 text-center">
+        <a id="downloadLink" href="#" target="_blank"
+          class="block w-full bg-emerald-500 hover:bg-emerald-400 text-[#1A1C23] font-semibold py-3.5 rounded-xl transition">
+          Descargar APK (.apk)
+        </a>
+        <div class="bg-white p-3 rounded-xl inline-block">
+          <img id="qrImg" src="" alt="QR APK" class="w-36 h-36" />
+        </div>
+        <p class="text-xs text-stone-400">Escanea o toca el botón para instalar en Android</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="text-center text-xs text-stone-500 py-4">
+    Impulsado por Gemini + Capacitor Cloud
+  </footer>
+
+  <script>
+    let pollInterval, timerInterval, seconds = 0;
+
+    async function startBuild() {
+      const repoUrl = document.getElementById("repoUrl").value.trim();
+      const appName = document.getElementById("appName").value.trim();
+      if (!repoUrl) return alert("Pega una URL de GitHub primero.");
+
+      const btn = document.getElementById("buildBtn");
+      btn.disabled = true;
+      btn.textContent = "Analizando repositorio con IA...";
+
+      try {
+        const res = await fetch("/api/build", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ repo_url: repoUrl, app_name: appName })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Error al iniciar");
+
+        document.getElementById("statusCard").classList.remove("hidden");
+        document.getElementById("downloadArea").classList.add("hidden");
+        document.getElementById("progressBar").classList.remove("hidden");
+        document.getElementById("repoSummary").textContent =
+          `[${data.mode === "web" ? "Web Directa" : "UI Generada por IA"}] ${data.summary}`;
+
+        seconds = 0;
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          seconds++;
+          const m = String(Math.floor(seconds / 60)).padStart(2, "0");
+          const s = String(seconds % 60).padStart(2, "0");
+          document.getElementById("timer").textContent = `${m}:${s}`;
+        }, 1000);
+
+        clearInterval(pollInterval);
+        pollInterval = setInterval(() => checkStatus(data.build_tag), 8000);
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Generar APK con IA";
+      }
+    }
+
+    async function checkStatus(buildTag) {
+      const res = await fetch(`/api/status/${buildTag}`);
+      const data = await res.json();
+      if (data.status === "ready") {
+        clearInterval(pollInterval);
+        clearInterval(timerInterval);
+        document.getElementById("statusBadge").textContent = `APK Listo (${data.size_mb} MB)`;
+        document.getElementById("statusBadge").className = "text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300";
+        document.getElementById("progressBar").classList.add("hidden");
+        document.getElementById("downloadLink").href = data.download_url;
+        document.getElementById("qrImg").src =
+          `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(data.download_url)}`;
+        document.getElementById("downloadArea").classList.remove("hidden");
+      }
+    }
+  </script>
+</body>
+</html>

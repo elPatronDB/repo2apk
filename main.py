@@ -33,6 +33,15 @@ def get_config():
     return gemini_key, gh_token, gh_user
 
 
+def fetch_raw_file(owner: str, repo: str, path: str, gh_headers: dict, limit: int = 2500) -> str:
+    resp = requests.get(
+        f"https://api.github.com/repos/{owner}/{repo}/contents/{path}",
+        headers={**gh_headers, "Accept": "application/vnd.github.raw"},
+        timeout=12,
+    )
+    return resp.text[:limit] if resp.status_code == 200 else ""
+
+
 @app.get("/", response_class=HTMLResponse)
 def serve_ui():
     with open("index.html", "r", encoding="utf-8") as f:
@@ -57,49 +66,57 @@ def start_build(req: BuildRequest):
     accent_color = req.accent_color if re.match(r"^#[0-9A-Fa-f]{6}$", req.accent_color) else "#00B4CC"
 
     try:
-        # 1. Inspeccionar repositorio en GitHub
-        contents_resp = requests.get(
-            f"https://api.github.com/repos/{owner}/{repo}/contents",
+        # 1. Obtener árbol completo de archivos del repositorio
+        tree_resp = requests.get(
+            f"https://api.github.com/repos/{owner}/{repo}/git/trees/HEAD?recursive=1",
             headers=gh_headers,
             timeout=15,
         )
-        if contents_resp.status_code != 200:
+        if tree_resp.status_code != 200:
             raise HTTPException(
                 status_code=404,
-                detail=f"GitHub devolvió {contents_resp.status_code}. Verifica que el repo sea público.",
+                detail=f"GitHub devolvió {tree_resp.status_code}. Verifica que el repo sea público.",
             )
 
-        files = [item["name"] for item in contents_resp.json() if isinstance(item, dict)]
+        tree_paths = [
+            item["path"]
+            for item in tree_resp.json().get("tree", [])
+            if item.get("type") == "blob"
+        ][:140]
 
-        readme_resp = requests.get(
-            f"https://api.github.com/repos/{owner}/{repo}/readme",
-            headers={**gh_headers, "Accept": "application/vnd.github.raw"},
-            timeout=15,
-        )
-        readme_text = readme_resp.text[:3500] if readme_resp.status_code == 200 else "Sin README"
-
-        pkg_text = ""
-        if "package.json" in files:
-            pkg_resp = requests.get(
-                f"https://api.github.com/repos/{owner}/{repo}/contents/package.json",
+        # 2. Leer README y archivos clave de arquitectura
+        readme_text = fetch_raw_file(owner, repo, "README.md", gh_headers, 5500)
+        if not readme_text:
+            readme_resp = requests.get(
+                f"https://api.github.com/repos/{owner}/{repo}/readme",
                 headers={**gh_headers, "Accept": "application/vnd.github.raw"},
-                timeout=15,
+                timeout=12,
             )
-            if pkg_resp.status_code == 200:
-                pkg_text = pkg_resp.text[:2000]
+            readme_text = readme_resp.text[:5500] if readme_resp.status_code == 200 else "Sin README"
 
-        # 2. Clasificar proyecto con Gemini
+        tech_specs = []
+        for candidate in ["package.json", "Cargo.toml", "pyproject.toml", "requirements.txt"]:
+            if candidate in tree_paths:
+                content = fetch_raw_file(owner, repo, candidate, gh_headers, 1800)
+                if content:
+                    tech_specs.append(f"--- {candidate} ---\n{content}")
+
+        # 3. Análisis profundo con Gemini
         ai = genai.Client(api_key=gemini_key)
         classify_prompt = f"""
-        Analiza este repositorio de GitHub:
-        Nombre: {repo}
-        Archivos raíz: {files}
-        package.json: {pkg_text}
-        README: {readme_text}
+        Eres un arquitecto de software móvil. Analiza este repositorio de GitHub:
+        Repositorio: {owner}/{repo}
+        Árbol de archivos (muestra): {tree_paths}
+        Especificaciones técnicas:
+        {chr(10).join(tech_specs)}
+        README:
+        {readme_text}
 
-        Responde estrictamente en JSON con 2 claves:
-        - "mode": "web" SOLO si el proyecto ya tiene interfaz web frontend (HTML, React, Vue, Vite, Astro, Next). Usa "ai_ui" si es consola, Python, CLI, bot o librería sin interfaz web.
-        - "summary": resumen de 1 oración en español sobre qué hace el proyecto.
+        Responde estrictamente en JSON con estas 4 claves:
+        - "mode": usa "web" SOLO si existe una aplicación web frontend autocontenida (con index.html o package.json de React/Vue/Vite/Astro/Svelte) que funcione sin compilar binarios pesados en Rust/C++/Python. Si es un motor en Rust, Python, C++, CLI, IoT, IA o monorepo complejo, usa "ai_ui".
+        - "web_subdir": ruta de la carpeta donde está ese frontend (ejemplo "." o "ui" o "frontend"). Usa "." si mode es "ai_ui".
+        - "summary": resumen técnico de 1 oración en español explicando qué hace realmente el proyecto.
+        - "modules": lista de 4 módulos, métricas, algoritmos o comandos reales extraídos de este repositorio específico.
         """
 
         classify_resp = ai.models.generate_content(
@@ -109,25 +126,35 @@ def start_build(req: BuildRequest):
         )
         plan = json.loads(classify_resp.text)
         mode = plan.get("mode", "ai_ui")
+        web_subdir = plan.get("web_subdir", ".") or "."
         summary = plan.get("summary", "Proyecto analizado correctamente.")
+        modules = plan.get("modules", [])
 
-        # 3. Generar interfaz móvil personalizada si no es web
-        html_b64 = ""
-        if mode != "web":
-            ui_prompt = f"""
-            Crea un archivo index.html completo, elegante y oscuro (#1A1C23) con acentos {accent_color} usando <script src="https://cdn.tailwindcss.com"></script>.
-            Diseña una app móvil nativa y táctil en español para '{app_name}' ({summary}).
-            Incluye barra superior tipo app, tarjetas con vidrio esmerilado, controles interactivos funcionales en JavaScript con persistencia en localStorage, y resultados claros.
-            Devuelve ÚNICAMENTE el código HTML puro, sin bloques markdown ni explicaciones.
-            """
-            ui_resp = ai.models.generate_content(
-                model="gemini-3.5-flash-lite",
-                contents=ui_prompt,
-            )
-            raw_html = re.sub(r"^```html\s*|```\s*$", "", ui_resp.text.strip(), flags=re.MULTILINE)
-            html_b64 = base64.b64encode(raw_html.encode("utf-8")).decode("utf-8")
+        # 4. Generar siempre una app móvil nativa completa (usada como principal en ai_ui o respaldo seguro en web)
+        ui_prompt = f"""
+        Construye un archivo index.html único, completo y autocontenido para una aplicación móvil Android llamada '{app_name}', inspirada en el repositorio '{owner}/{repo}'.
+        Descripción técnica: {summary}
+        Módulos y capacidades reales del proyecto: {modules}
+        Contexto del README: {readme_text[:2500]}
 
-        # 4. Guardar manifiesto en apk-factory/builds/{build_tag}.json
+        Requisitos obligatorios de diseño e ingeniería:
+        1. Usa <script src="https://cdn.tailwindcss.com"></script> con tema oscuro mate (#1A1C23), tarjetas con borde sutil (border-white/10) y color de acento {accent_color}.
+        2. Implementa navegación inferior fija tipo app móvil con 3 pestañas funcionales:
+           - Pestaña 1 ("Panel / Monitor"): Visualización interactiva en tiempo real usando HTML5 <canvas> (ej. ondas de señal, mapa de calor, radar, nodos o métricas en vivo) acorde a la naturaleza de '{repo}', con botones de Iniciar/Pausar y controles táctiles reales.
+           - Pestaña 2 ("Herramientas"): Controles interactivos, sliders y selectores basados en los parámetros y módulos reales de '{repo}' ({modules}) que calculen, procesen o generen resultados útiles al instante con persistencia en localStorage.
+           - Pestaña 3 ("Conexión / Logs"): Un campo para configurar la URL de un servidor real (http:// o ws://) con botón de prueba de conexión fetch/WebSocket para enlazar la app móvil a una instancia real del repo en PC/nube, más una consola de registros en vivo.
+        3. Todo el JavaScript debe estar dentro de <script> sin errores de sintaxis ni librerías externas rotas.
+        4. Devuelve ÚNICAMENTE el código HTML puro, sin bloques ```html ni texto adicional.
+        """
+
+        ui_resp = ai.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=ui_prompt,
+        )
+        raw_html = re.sub(r"^```html\s*|```\s*$", "", ui_resp.text.strip(), flags=re.MULTILINE)
+        html_b64 = base64.b64encode(raw_html.encode("utf-8")).decode("utf-8")
+
+        # 5. Guardar manifiesto en apk-factory/builds/{build_tag}.json
         build_tag = f"v{int(time.time())}"
         pkg_slug = re.sub(r"[^a-z0-9]", "", app_name.lower()) or "app"
         file_slug = re.sub(r"[^a-z0-9]+", "-", app_name.lower()).strip("-") or "app"
@@ -138,6 +165,7 @@ def start_build(req: BuildRequest):
             "package_id": package_id,
             "app_slug": file_slug[:25],
             "mode": mode,
+            "web_subdir": web_subdir,
             "repo_url": clean_repo_url,
             "accent_color": accent_color,
             "html_b64": html_b64,
@@ -146,7 +174,7 @@ def start_build(req: BuildRequest):
         manifest_b64 = base64.b64encode(json.dumps(manifest_data).encode("utf-8")).decode("utf-8")
 
         put_resp = requests.put(
-            f"https://api.github.com/repos/{gh_user}/apk-factory/contents/builds/{build_tag}.json",
+            f"[https://api.github.com/repos/](https://api.github.com/repos/){gh_user}/apk-factory/contents/builds/{build_tag}.json",
             headers=gh_headers,
             timeout=20,
             json={
@@ -160,9 +188,9 @@ def start_build(req: BuildRequest):
                 detail=f"No se pudo guardar el manifiesto en GitHub ({put_resp.status_code}): {put_resp.text}",
             )
 
-        # 5. Disparar compilación en GitHub Actions
+        # 6. Disparar compilación en GitHub Actions
         dispatch_resp = requests.post(
-            f"https://api.github.com/repos/{gh_user}/apk-factory/actions/workflows/build-apk.yml/dispatches",
+            f"[https://api.github.com/repos/](https://api.github.com/repos/){gh_user}/apk-factory/actions/workflows/build-apk.yml/dispatches",
             headers=gh_headers,
             timeout=15,
             json={
@@ -198,7 +226,7 @@ def check_status(build_tag: str):
         "Authorization": f"Bearer {gh_token}",
     }
     rel_resp = requests.get(
-        f"https://api.github.com/repos/{gh_user}/apk-factory/releases/tags/{build_tag}",
+        f"[https://api.github.com/repos/](https://api.github.com/repos/){gh_user}/apk-factory/releases/tags/{build_tag}",
         headers=gh_headers,
         timeout=15,
     )
@@ -224,7 +252,7 @@ def get_history():
         "Authorization": f"Bearer {gh_token}",
     }
     rel_resp = requests.get(
-        f"https://api.github.com/repos/{gh_user}/apk-factory/releases?per_page=6",
+        f"[https://api.github.com/repos/](https://api.github.com/repos/){gh_user}/apk-factory/releases?per_page=6",
         headers=gh_headers,
         timeout=15,
     )

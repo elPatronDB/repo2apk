@@ -1,5 +1,4 @@
-fastapi==0.115.6
-uvicorn==0.34.0
-requests==2.32.3
-google-genai==1.5.0
-pydantic==2.10.4
+fastapi
+uvicorn
+requests
+google-genai

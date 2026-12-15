@@ -102,7 +102,7 @@ def start_build(req: BuildRequest):
         """
 
         classify_resp = ai.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=classify_prompt,
             config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
@@ -119,7 +119,7 @@ def start_build(req: BuildRequest):
             Devuelve ÚNICAMENTE el código HTML puro, sin bloques markdown ni explicaciones.
             """
             ui_resp = ai.models.generate_content(
-                model="gemini-2.5-flash",
+                model="gemini-3.5-flash-lite",
                 contents=ui_prompt,
             )
             raw_html = re.sub(r"^```html\s*|```\s*$", "", ui_resp.text.strip(), flags=re.MULTILINE)

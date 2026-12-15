@@ -4,30 +4,28 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Repo2APK Studio</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
 </head>
 <body class="bg-[#1A1C23] text-stone-100 min-h-screen flex flex-col justify-between p-5 font-sans">
   <main class="max-w-md w-full mx-auto space-y-6 pt-3">
-    <header class="flex items-center justify-between">
-      <div class="space-y-1">
-        <div class="inline-block px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-[#00B4CC]/15 text-[#00B4CC] border border-[#00B4CC]/30">
-          AI Cloud Packager · Pro
-        </div>
-        <h1 class="text-2xl font-semibold tracking-tight text-white">Repo2APK Studio</h1>
-        <p class="text-xs text-stone-400">Convierte repositorios de GitHub en apps Android personalizadas.</p>
+    <header class="space-y-1">
+      <div class="inline-block px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-[#00B4CC]/15 text-[#00B4CC] border border-[#00B4CC]/30">
+        AI Cloud Packager · Pro
       </div>
+      <h1 class="text-2xl font-semibold tracking-tight text-white">Repo2APK Studio</h1>
+      <p class="text-xs text-stone-400">Previsualiza la interfaz generada por IA y compila tu app Android.</p>
     </header>
 
     <section class="bg-white/[0.03] border border-white/10 rounded-2xl p-5 space-y-5 backdrop-blur-md">
       <div class="space-y-1.5">
         <label class="text-[11px] uppercase tracking-wider text-stone-400">URL del Repositorio</label>
-        <input id="repoUrl" type="url" oninput="renderIcon()" placeholder="https://github.com/usuario/proyecto"
+        <input id="repoUrl" type="url" oninput="onInputChange(true)" placeholder="[https://github.com/usuario/proyecto](https://github.com/usuario/proyecto)"
           class="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-[#00B4CC]" />
       </div>
 
       <div class="space-y-1.5">
         <label class="text-[11px] uppercase tracking-wider text-stone-400">Nombre de la App</label>
-        <input id="appName" type="text" oninput="renderIcon()" placeholder="Ej. Sherlock Mobile"
+        <input id="appName" type="text" oninput="onInputChange(false)" placeholder="Ej. RuView Mobile"
           class="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-[#00B4CC]" />
       </div>
 
@@ -60,14 +58,69 @@
         </div>
       </div>
 
+      <label class="flex items-center justify-between bg-black/25 border border-white/10 rounded-xl px-3.5 py-2.5 cursor-pointer">
+        <div>
+          <div class="text-xs font-medium text-stone-200">Forzar UI móvil generada por IA</div>
+          <div class="text-[11px] text-stone-400">Ignora frontends de escritorio y usa siempre la app táctil de Gemini</div>
+        </div>
+        <input id="forceAiToggle" type="checkbox" onchange="onInputChange(true)" class="w-4 h-4 accent-[#00B4CC]" />
+      </label>
+
       <canvas id="iconCanvas" width="512" height="512" class="hidden"></canvas>
 
-      <button id="buildBtn" onclick="startBuild()"
-        class="w-full bg-[#00B4CC] hover:opacity-95 active:scale-[0.99] text-[#1A1C23] font-semibold py-3.5 rounded-xl transition shadow-lg">
-        Generar APK con IA
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <button id="previewBtn" type="button" onclick="generatePreview()"
+          class="w-full bg-white/10 hover:bg-white/15 active:scale-[0.99] text-white border border-white/15 font-medium py-3.5 rounded-xl transition text-sm">
+          Vista Previa
+        </button>
+        <button id="buildBtn" type="button" onclick="startBuild()"
+          class="w-full bg-[#00B4CC] hover:opacity-95 active:scale-[0.99] text-[#1A1C23] font-semibold py-3.5 rounded-xl transition shadow-lg text-sm">
+          Compilar APK
+        </button>
+      </div>
+    </section>
+
+    <!-- Tarjeta de Vista Previa Interactiva -->
+    <section id="previewSection" class="hidden bg-white/[0.03] border border-white/10 rounded-2xl p-4 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <span id="previewModeBadge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#00B4CC]/20 text-[#00B4CC]">
+            Vista Previa Lista
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="generatePreview()"
+            class="text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-stone-200">
+            Regenerar
+          </button>
+          <button type="button" onclick="toggleFullscreenPreview(true)"
+            class="text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-stone-200">
+            Pantalla Completa
+          </button>
+        </div>
+      </div>
+
+      <p id="previewSummary" class="text-xs text-stone-300 leading-relaxed"></p>
+
+      <!-- Marco de teléfono simulado -->
+      <div class="mx-auto w-full max-w-[340px] rounded-[28px] border-[4px] border-stone-700 bg-[#111318] overflow-hidden shadow-2xl">
+        <div class="bg-stone-900 px-4 py-1.5 flex items-center justify-between border-b border-white/5">
+          <span id="phoneBarTitle" class="text-[11px] font-medium text-stone-300 truncate">App Preview</span>
+          <span class="w-10 h-1.5 rounded-full bg-stone-700"></span>
+        </div>
+        <iframe id="previewFrame"
+          sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
+          class="w-full h-[520px] bg-[#1A1C23] border-0">
+        </iframe>
+      </div>
+
+      <button type="button" onclick="startBuild()"
+        class="w-full bg-emerald-500 hover:bg-emerald-400 text-[#1A1C23] font-semibold py-3.5 rounded-xl transition shadow-lg text-sm">
+        Aprobar y Compilar este APK
       </button>
     </section>
 
+    <!-- Estado de compilación en la nube -->
     <section id="statusCard" class="hidden bg-white/[0.03] border border-white/10 rounded-2xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <span id="statusBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300">
@@ -94,6 +147,7 @@
       </div>
     </section>
 
+    <!-- Historial -->
     <section class="space-y-3 pt-2">
       <div class="flex items-center justify-between">
         <h2 class="text-xs uppercase tracking-wider text-stone-400">Historial de Apps Compiladas</h2>
@@ -105,6 +159,27 @@
     </section>
   </main>
 
+  <!-- Modal Pantalla Completa para probar la app como nativa -->
+  <div id="fullscreenModal" class="hidden fixed inset-0 z-50 bg-[#1A1C23] flex flex-col">
+    <div class="bg-stone-950 border-b border-white/10 px-4 py-2.5 flex items-center justify-between">
+      <span id="fsTitle" class="text-xs font-semibold text-white">Vista Previa Completa</span>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="toggleFullscreenPreview(false); startBuild();"
+          class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-500 text-[#1A1C23]">
+          Compilar APK
+        </button>
+        <button type="button" onclick="toggleFullscreenPreview(false)"
+          class="text-xs px-3 py-1.5 rounded-lg bg-white/10 text-stone-200">
+          Cerrar
+        </button>
+      </div>
+    </div>
+    <iframe id="fullscreenFrame"
+      sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
+      class="w-full flex-1 border-0 bg-[#1A1C23]">
+    </iframe>
+  </div>
+
   <footer class="text-center text-xs text-stone-500 py-5">
     Repo2APK Studio · Gemini + Capacitor Cloud
   </footer>
@@ -113,9 +188,18 @@
     let pollInterval, timerInterval, seconds = 0;
     let selectedColor = "#00B4CC";
     let uploadedImage = null;
+    let cachedPreview = null;
+
+    function onInputChange(clearCache) {
+      renderIcon();
+      if (clearCache) {
+        cachedPreview = null;
+      }
+    }
 
     function setColor(hex) {
       selectedColor = hex;
+      cachedPreview = null;
       document.querySelectorAll(".swatch").forEach(btn => {
         const active = btn.dataset.color === hex;
         btn.classList.toggle("ring-2", active);
@@ -186,39 +270,111 @@
       document.getElementById("iconPreview").src = canvas.toDataURL("image/png");
     }
 
-    async function startBuild() {
+    async function generatePreview() {
       const repoUrl = document.getElementById("repoUrl").value.trim();
       const appName = document.getElementById("appName").value.trim();
+      const forceAi = document.getElementById("forceAiToggle").checked;
       if (!repoUrl) return alert("Pega una URL de GitHub primero.");
 
-      renderIcon();
-      const iconB64 = document.getElementById("iconCanvas").toDataURL("image/png").split(",")[1];
-
-      const btn = document.getElementById("buildBtn");
-      btn.disabled = true;
-      btn.textContent = "Analizando y preparando íconos...";
+      const prevBtn = document.getElementById("previewBtn");
+      const buildBtn = document.getElementById("buildBtn");
+      prevBtn.disabled = true;
+      buildBtn.disabled = true;
+      prevBtn.textContent = "Generando UI...";
 
       try {
-        const res = await fetch("/api/build", {
+        const res = await fetch("/api/preview", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             repo_url: repoUrl,
             app_name: appName,
             accent_color: selectedColor,
-            icon_b64: iconB64
+            force_ai_ui: forceAi
           })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Error al generar vista previa");
+
+        cachedPreview = data;
+
+        document.getElementById("previewModeBadge").textContent =
+          data.mode === "web" ? "Web Detectada (UI Respaldo IA)" : "UI Móvil Generada por IA";
+        document.getElementById("previewSummary").textContent = data.summary;
+        document.getElementById("phoneBarTitle").textContent = data.app_name;
+        document.getElementById("fsTitle").textContent = data.app_name;
+
+        document.getElementById("previewFrame").srcdoc = data.html;
+        document.getElementById("fullscreenFrame").srcdoc = data.html;
+
+        const section = document.getElementById("previewSection");
+        section.classList.remove("hidden");
+        section.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        prevBtn.disabled = false;
+        buildBtn.disabled = false;
+        prevBtn.textContent = "Vista Previa";
+      }
+    }
+
+    function toggleFullscreenPreview(show) {
+      const modal = document.getElementById("fullscreenModal");
+      if (show) {
+        modal.classList.remove("hidden");
+        document.body.style.overflow = "hidden";
+      } else {
+        modal.classList.add("hidden");
+        document.body.style.overflow = "";
+      }
+    }
+
+    async function startBuild() {
+      const repoUrl = document.getElementById("repoUrl").value.trim();
+      const appName = document.getElementById("appName").value.trim();
+      const forceAi = document.getElementById("forceAiToggle").checked;
+      if (!repoUrl) return alert("Pega una URL de GitHub primero.");
+
+      renderIcon();
+      const iconB64 = document.getElementById("iconCanvas").toDataURL("image/png").split(",")[1];
+
+      const prevBtn = document.getElementById("previewBtn");
+      const buildBtn = document.getElementById("buildBtn");
+      prevBtn.disabled = true;
+      buildBtn.disabled = true;
+      buildBtn.textContent = cachedPreview ? "Enviando UI aprobada..." : "Analizando y compilando...";
+
+      try {
+        const payload = {
+          repo_url: repoUrl,
+          app_name: appName,
+          accent_color: selectedColor,
+          icon_b64: iconB64,
+          force_ai_ui: forceAi,
+          mode: cachedPreview ? cachedPreview.mode : "",
+          web_subdir: cachedPreview ? cachedPreview.web_subdir : ".",
+          summary: cachedPreview ? cachedPreview.summary : "",
+          html_b64: cachedPreview ? cachedPreview.html_b64 : ""
+        };
+
+        const res = await fetch("/api/build", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Error al iniciar");
 
-        document.getElementById("statusCard").classList.remove("hidden");
+        const statusCard = document.getElementById("statusCard");
+        statusCard.classList.remove("hidden");
         document.getElementById("downloadArea").classList.add("hidden");
         document.getElementById("progressBar").classList.remove("hidden");
         document.getElementById("statusBadge").textContent = "Compilando en la nube...";
         document.getElementById("statusBadge").className = "text-xs font-medium px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300";
         document.getElementById("repoSummary").textContent =
           `[${data.mode === "web" ? "Web Directa" : "UI Generada por IA"}] ${data.summary}`;
+        statusCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
         seconds = 0;
         clearInterval(timerInterval);
@@ -234,8 +390,9 @@
       } catch (err) {
         alert(err.message);
       } finally {
-        btn.disabled = false;
-        btn.textContent = "Generar APK con IA";
+        prevBtn.disabled = false;
+        buildBtn.disabled = false;
+        buildBtn.textContent = "Compilar APK";
       }
     }
 
@@ -251,7 +408,7 @@
         document.getElementById("downloadLink").href = data.download_url;
         document.getElementById("downloadLink").textContent = `Descargar ${data.file_name || "APK"}`;
         document.getElementById("qrImg").src =
-          `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(data.download_url)}`;
+          `[https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=$](https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=$){encodeURIComponent(data.download_url)}`;
         document.getElementById("downloadArea").classList.remove("hidden");
         loadHistory();
       }
@@ -272,19 +429,4 @@
               <div class="text-sm font-medium text-white">${b.app_name}</div>
               <div class="text-[11px] text-stone-400">${b.file_name} · ${b.size_mb} MB · ${b.created_at}</div>
             </div>
-            <a href="${b.download_url}" target="_blank"
-              class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-              APK
-            </a>
-          </div>
-        `).join("");
-      } catch {
-        container.innerHTML = `<p class="text-xs text-stone-500">No se pudo cargar el historial.</p>`;
-      }
-    }
-
-    renderIcon();
-    loadHistory();
-  </script>
-</body>
-</html>
+ 

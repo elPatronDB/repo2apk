@@ -16,6 +16,8 @@ app = FastAPI(title="Repo2APK Studio")
 class BuildRequest(BaseModel):
     repo_url: str
     app_name: str = ""
+    accent_color: str = "#00B4CC"
+    icon_b64: str = ""
 
 
 def get_config():
@@ -23,13 +25,11 @@ def get_config():
     gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
     gh_user = os.environ.get("GITHUB_USER", "").strip()
 
-    if not gemini_key:
-        raise HTTPException(status_code=400, detail="Falta la variable GEMINI_API_KEY en Render.")
-    if not gh_token:
-        raise HTTPException(status_code=400, detail="Falta la variable GITHUB_TOKEN en Render.")
-    if not gh_user:
-        raise HTTPException(status_code=400, detail="Falta la variable GITHUB_USER en Render.")
-
+    if not gemini_key or not gh_token or not gh_user:
+        raise HTTPException(
+            status_code=400,
+            detail="Faltan variables de entorno (GEMINI_API_KEY, GITHUB_TOKEN o GITHUB_USER) en Render.",
+        )
     return gemini_key, gh_token, gh_user
 
 
@@ -54,6 +54,7 @@ def start_build(req: BuildRequest):
     owner, repo = match.group(1), match.group(2).replace(".git", "")
     clean_repo_url = f"https://github.com/{owner}/{repo}.git"
     app_name = req.app_name.strip() or repo.replace("-", " ").replace("_", " ").title()
+    accent_color = req.accent_color if re.match(r"^#[0-9A-Fa-f]{6}$", req.accent_color) else "#00B4CC"
 
     try:
         # 1. Inspeccionar repositorio en GitHub
@@ -65,7 +66,7 @@ def start_build(req: BuildRequest):
         if contents_resp.status_code != 200:
             raise HTTPException(
                 status_code=404,
-                detail=f"GitHub devolvió {contents_resp.status_code} al leer el repo. Verifica que sea público y que tu GITHUB_TOKEN sea válido.",
+                detail=f"GitHub devolvió {contents_resp.status_code}. Verifica que el repo sea público.",
             )
 
         files = [item["name"] for item in contents_resp.json() if isinstance(item, dict)]
@@ -87,7 +88,7 @@ def start_build(req: BuildRequest):
             if pkg_resp.status_code == 200:
                 pkg_text = pkg_resp.text[:2000]
 
-        # 2. Clasificar proyecto con Gemini (JSON corto y seguro)
+        # 2. Clasificar proyecto con Gemini
         ai = genai.Client(api_key=gemini_key)
         classify_prompt = f"""
         Analiza este repositorio de GitHub:
@@ -110,12 +111,13 @@ def start_build(req: BuildRequest):
         mode = plan.get("mode", "ai_ui")
         summary = plan.get("summary", "Proyecto analizado correctamente.")
 
-        # 3. Si no es web, pedir HTML puro en una llamada separada
+        # 3. Generar interfaz móvil personalizada si no es web
         html_b64 = ""
         if mode != "web":
             ui_prompt = f"""
-            Crea un archivo index.html completo, moderno y oscuro (#1A1C23) con acentos cyan (#00B4CC) usando <script src="https://cdn.tailwindcss.com"></script>.
-            Debe funcionar como una app móvil táctil interactiva en JavaScript para usar las funciones principales de '{repo}' ({summary}).
+            Crea un archivo index.html completo, elegante y oscuro (#1A1C23) con acentos {accent_color} usando <script src="https://cdn.tailwindcss.com"></script>.
+            Diseña una app móvil nativa y táctil en español para '{app_name}' ({summary}).
+            Incluye barra superior tipo app, tarjetas con vidrio esmerilado, controles interactivos funcionales en JavaScript con persistencia en localStorage, y resultados claros.
             Devuelve ÚNICAMENTE el código HTML puro, sin bloques markdown ni explicaciones.
             """
             ui_resp = ai.models.generate_content(
@@ -125,25 +127,47 @@ def start_build(req: BuildRequest):
             raw_html = re.sub(r"^```html\s*|```\s*$", "", ui_resp.text.strip(), flags=re.MULTILINE)
             html_b64 = base64.b64encode(raw_html.encode("utf-8")).decode("utf-8")
 
-        # 4. Disparar compilación en GitHub Actions (apk-factory)
+        # 4. Guardar manifiesto en apk-factory/builds/{build_tag}.json
         build_tag = f"v{int(time.time())}"
-        slug = re.sub(r"[^a-z0-9]", "", repo.lower()) or "app"
-        package_id = f"com.repo2apk.{slug[:15]}"
+        pkg_slug = re.sub(r"[^a-z0-9]", "", app_name.lower()) or "app"
+        file_slug = re.sub(r"[^a-z0-9]+", "-", app_name.lower()).strip("-") or "app"
+        package_id = f"com.repo2apk.{pkg_slug[:15]}"
 
+        manifest_data = {
+            "app_name": app_name[:30],
+            "package_id": package_id,
+            "app_slug": file_slug[:25],
+            "mode": mode,
+            "repo_url": clean_repo_url,
+            "accent_color": accent_color,
+            "html_b64": html_b64,
+            "icon_b64": req.icon_b64,
+        }
+        manifest_b64 = base64.b64encode(json.dumps(manifest_data).encode("utf-8")).decode("utf-8")
+
+        put_resp = requests.put(
+            f"https://api.github.com/repos/{gh_user}/apk-factory/contents/builds/{build_tag}.json",
+            headers=gh_headers,
+            timeout=20,
+            json={
+                "message": f"Build config {build_tag}",
+                "content": manifest_b64,
+            },
+        )
+        if put_resp.status_code not in (200, 201):
+            raise HTTPException(
+                status_code=500,
+                detail=f"No se pudo guardar el manifiesto en GitHub ({put_resp.status_code}): {put_resp.text}",
+            )
+
+        # 5. Disparar compilación en GitHub Actions
         dispatch_resp = requests.post(
             f"https://api.github.com/repos/{gh_user}/apk-factory/actions/workflows/build-apk.yml/dispatches",
             headers=gh_headers,
             timeout=15,
             json={
                 "ref": "main",
-                "inputs": {
-                    "build_tag": build_tag,
-                    "app_name": app_name[:30],
-                    "package_id": package_id,
-                    "mode": mode,
-                    "repo_url": clean_repo_url,
-                    "html_b64": html_b64[:60000],
-                },
+                "inputs": {"build_tag": build_tag},
             },
         )
 
@@ -186,6 +210,35 @@ def check_status(build_tag: str):
             return {
                 "status": "ready",
                 "download_url": apk["browser_download_url"],
+                "file_name": apk["name"],
                 "size_mb": round(apk["size"] / (1024 * 1024), 2),
             }
     return {"status": "building"}
+
+
+@app.get("/api/history")
+def get_history():
+    _, gh_token, gh_user = get_config()
+    gh_headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {gh_token}",
+    }
+    rel_resp = requests.get(
+        f"https://api.github.com/repos/{gh_user}/apk-factory/releases?per_page=6",
+        headers=gh_headers,
+        timeout=15,
+    )
+    items = []
+    if rel_resp.status_code == 200:
+        for rel in rel_resp.json():
+            assets = rel.get("assets", [])
+            if assets:
+                apk = assets[0]
+                items.append({
+                    "app_name": rel.get("name") or rel.get("tag_name"),
+                    "file_name": apk["name"],
+                    "size_mb": round(apk["size"] / (1024 * 1024), 2),
+                    "download_url": apk["browser_download_url"],
+                    "created_at": rel.get("created_at", "")[:10],
+                })
+    return {"builds": items}
